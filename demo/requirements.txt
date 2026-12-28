@@ -1,0 +1,17 @@
+# Egitimin yapildigi bilgisayardaki surumler. .pth dosyalarinin acilmasi icin degistirmeyin (Python 3.13).
+numpy==2.5.5
+scipy==1.18.1
+pandas==3.1.2
+scikit-learn==1.10.0
+umap-learn==0.6.1
+pynndescent==0.8.2
+numba==0.68.1
+llvmlite==0.50.0
+torch==2.16.0
+transformers==5.27.1
+tokenizers==0.23.3
+safetensors==0.8.0
+sentencepiece==0.2.3
+huggingface_hub==2.8.0
+matplotlib==3.11.2
+seaborn==0.13.2

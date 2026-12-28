@@ -1,0 +1,117 @@
+{
+  "project_name": "A-CIDS Tri-Modal Feature Fusion (RoBERTa + TCN + TabLLM)",
+  "reference_paper": "Frimpong et al. (2025), Eng. Appl. Artif. Intell., Vol. 158, 111563",
+  "seeds": [
+    42,
+    123,
+    456,
+    789,
+    2025
+  ],
+  "datasets": [
+    "ton_iot",
+    "veremi_ext"
+  ],
+  "max_samples_per_dataset": 65789,
+  "split_protocol": {
+    "primary": "paper: record-level class-stratified 80/20 hold-out (reference-paper protocol)",
+    "supplementary": "session: session-disjoint 80/20 (our stricter protocol, NOT the paper's)",
+    "train_pool_ratio": 0.8,
+    "test_ratio": 0.2,
+    "val_ratio_within_train_pool": 0.0
+  },
+  "roberta_branch": {
+    "model_name": "roberta-base",
+    "max_length": 512,
+    "batch_size": 64,
+    "pooling": "mean"
+  },
+  "tcn_branch": {
+    "window_size": 8,
+    "num_layers": 3,
+    "kernel_size": 3,
+    "hidden_channels": 64,
+    "embedding_dim": 32,
+    "dropout": 0.1,
+    "epochs": 50,
+    "batch_size": 128,
+    "learning_rate": 0.001
+  },
+  "tabllm_branch": {
+    "model_name": "google/flan-t5-small",
+    "serialization_style": "text_template",
+    "max_length": 512,
+    "batch_size": 64,
+    "pooling": "encoder_mean",
+    "adapter_epochs": 50,
+    "prompt_position": "suffix"
+  },
+  "fusion": {
+    "branch_l2_norm": true,
+    "standardize_on_train": true,
+    "attention_fusion": {
+      "proj_dim": 64,
+      "num_heads": 4,
+      "epochs": 50,
+      "batch_size": 128,
+      "learning_rate": 0.001
+    }
+  },
+  "downstream_acids": {
+    "fit_on": "benign",
+    "umap": {
+      "n_components": 16,
+      "n_neighbors": 15,
+      "min_dist": 0.1,
+      "n_epochs": 200,
+      "metric": "euclidean",
+      "supervised": false
+    },
+    "vae": {
+      "hidden_dim": 64,
+      "latent_dim": 32,
+      "top_k_features": 16,
+      "append_recon_error": false,
+      "epochs": 50,
+      "batch_size": 128,
+      "learning_rate": 0.001
+    },
+    "feif": {
+      "n_trees": 100,
+      "max_depth": 10,
+      "splitting_threshold": 0.05,
+      "subsample_size": 256,
+      "fixed_lambda": 2.0
+    }
+  },
+  "paper_reported_benchmarks": {
+    "veremi_ext": {
+      "accuracy": 0.9912,
+      "precision": 0.9905,
+      "recall": 0.9892,
+      "f1": 0.9902,
+      "roc_auc": 0.9911,
+      "fpr": 0.02,
+      "total_latency_ms": 55.0,
+      "_latency_note": "Verified in Frimpong et al. (2025), Sec. 4.7, p. 15: 35 ms VAE + 20 ms FEIF = 55 ms local time on RTX 4090 (excludes RoBERTa/TCN/UMAP and 95 ms MPSP communication = 150 ms total)."
+    },
+    "ton_iot": {
+      "accuracy": 0.9927,
+      "precision": 0.9918,
+      "recall": 0.9904,
+      "f1": 0.9912,
+      "roc_auc": 0.9925,
+      "fpr": 0.02,
+      "total_latency_ms": 55.0,
+      "_latency_note": "Verified in Frimpong et al. (2025), Sec. 4.7, p. 15: 35 ms VAE + 20 ms FEIF = 55 ms local time on RTX 4090 (excludes RoBERTa/TCN/UMAP and 95 ms MPSP communication = 150 ms total)."
+    }
+  },
+  "protocols": [
+    "paper",
+    "session"
+  ],
+  "ablation_protocols": [
+    "paper"
+  ],
+  "realtime_budget_ms": 150.0
+}

@@ -1,0 +1,17 @@
+Dataset,Level,Experiment,Branches,Precision (%),Recall (%),F1-Score (%),Macro-F1 (%),FPR (%),ROC-AUC (%),Inference (ms/sample),Protocol
+veremi_ext,(i) Reference Paper,"A-CIDS (Frimpong et al., 2025)",RoBERTa + TCN,99.05,98.92,99.02,N/R,2.00,99.11,55.00*,as reported in paper
+veremi_ext,(ii) Reproduced Baseline,M1,RoBERTa + TCN,89.98 ± 2.39,83.25 ± 12.89,85.79 ± 6.84,90.15 ± 4.39,4.11 ± 1.33,95.97 ± 1.40,1.37,paper
+veremi_ext,(iii) Proposed Ablation,M2,RoBERTa + TabLLM,73.11 ± 13.24,36.32 ± 17.23,47.35 ± 19.07,66.60 ± 11.01,4.46 ± 0.33,74.24 ± 3.13,2.60,paper
+veremi_ext,(iii) Proposed Ablation,M3,TCN + TabLLM,85.91 ± 2.85,80.08 ± 19.93,81.63 ± 13.64,87.47 ± 8.51,5.38 ± 0.94,94.65 ± 2.41,1.41,paper
+veremi_ext,(iii) Proposed Tri-Fusion,M4,RoBERTa + TCN + TabLLM,83.56 ± 13.48,70.25 ± 31.69,73.45 ± 28.23,82.94 ± 16.91,3.82 ± 0.78,93.71 ± 3.69,2.67,paper
+veremi_ext,(iii) Bonus Attention Fusion,M4_Attn,RoBERTa + TCN + TabLLM (Attn),73.67 ± 21.77,63.00 ± 34.55,65.65 ± 31.95,77.98 ± 19.12,5.42 ± 1.71,87.09 ± 11.62,2.55,paper
+veremi_ext,Ablation: adapter fairness,A1,RoBERTa(adapter) + TCN,84.40 ± 3.13,79.35 ± 16.93,80.99 ± 10.43,86.86 ± 6.72,6.13 ± 1.07,93.66 ± 5.35,1.30,paper
+veremi_ext,Ablation: adapter fairness,A4,RoBERTa(adapter) + TCN + TabLLM(adapter),75.12 ± 20.83,69.57 ± 31.58,70.75 ± 28.92,80.87 ± 17.35,6.34 ± 0.66,91.96 ± 5.38,2.50,paper
+veremi_ext,Ablation: raw TabLLM,R2,RoBERTa + TabLLM(raw),45.27 ± 4.53,6.11 ± 2.08,10.63 ± 3.09,46.15 ± 1.43,3.22 ± 1.20,54.19 ± 1.04,2.71,paper
+veremi_ext,Ablation: raw TabLLM,R3,TCN + TabLLM(raw),82.50 ± 12.22,57.13 ± 26.60,64.79 ± 23.06,77.26 ± 13.76,4.13 ± 1.44,94.23 ± 2.71,1.48,paper
+veremi_ext,Ablation: raw TabLLM,R4,RoBERTa + TCN + TabLLM(raw),88.31 ± 3.30,83.35 ± 11.20,85.28 ± 6.04,89.70 ± 3.95,4.84 ± 1.96,96.07 ± 1.38,2.71,paper
+veremi_ext,Supplementary: without UMAP,U1,RoBERTa + TCN,76.34 ± 8.76,27.22 ± 27.74,35.54 ± 26.16,60.59 ± 15.45,2.27 ± 0.23,76.16 ± 11.01,1.16,paper
+veremi_ext,Supplementary: fit on all training records,T1,RoBERTa + TCN,20.45 ± 6.89,2.36 ± 1.13,4.18 ± 1.94,42.44 ± 1.05,4.05 ± 1.47,55.21 ± 14.52,1.41,paper
+veremi_ext,Supplementary: fit on all training records,T2,RoBERTa + TabLLM,48.39 ± 15.95,4.96 ± 1.53,8.87 ± 2.70,45.31 ± 1.50,2.69 ± 1.63,52.45 ± 8.60,2.63,paper
+veremi_ext,Supplementary: fit on all training records,T3,TCN + TabLLM,79.69 ± 8.26,9.55 ± 1.94,16.96 ± 3.01,50.09 ± 1.57,1.11 ± 0.64,84.01 ± 7.00,1.39,paper
+veremi_ext,Supplementary: fit on all training records,T4,RoBERTa + TCN + TabLLM,92.90 ± 7.19,12.34 ± 2.40,21.74 ± 3.92,52.87 ± 2.20,0.37 ± 0.36,90.51 ± 3.46,2.62,paper

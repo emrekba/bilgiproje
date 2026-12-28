@@ -1,0 +1,130 @@
+% Türkçe rapor: paper/main.tex ile aynı sonuçların Türkçe anlatımı (12pt Arial). Derleme: xelatex + bibtex.
+\documentclass[12pt,a4paper]{article}
+\usepackage{fontspec}
+\IfFontExistsTF{Arial}{%
+  \setmainfont{Arial}%
+  \setsansfont{Arial}%
+}{%
+  \IfFontExistsTF{arial.ttf}{%
+    \setmainfont{arial}[Extension=.ttf, UprightFont=*, BoldFont=*bd, ItalicFont=*i, BoldItalicFont=*bi]%
+    \setsansfont{arial}[Extension=.ttf, UprightFont=*, BoldFont=*bd, ItalicFont=*i, BoldItalicFont=*bi]%
+  }{%
+    % Arial yoksa (ör. Linux): Arial ile birebir aynı harf genişliklerine sahip Liberation Sans
+    \setmainfont{Liberation Sans}%
+    \setsansfont{Liberation Sans}%
+  }%
+}
+\usepackage[a4paper,margin=2.0cm]{geometry}
+\usepackage{polyglossia}
+\setdefaultlanguage{turkish}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{cite}
+\usepackage[hidelinks]{hyperref}
+\usepackage{caption}
+\captionsetup{font=normalsize,labelfont=bf}
+\usepackage{sectsty}
+\allsectionsfont{\normalfont\large\bfseries}
+\makeatletter
+\renewcommand{\maketitle}{%
+  \begin{center}
+    {\Large\bfseries \@title \par}
+    \vskip 0.8em
+    {\normalsize\normalfont Bedirhan Civelek (425462) \quad Veysel Karani Sevim (425482) \quad Emre Kabaoğlu (425496)\par}
+    \vskip 0.25em
+    {\normalsize\normalfont Bilgisayar Mühendisliği Bölümü\par}
+  \end{center}
+  \vskip 0.8em
+}
+\renewenvironment{abstract}{%
+  \noindent\textbf{Özet}\par\vspace{0.3em}\noindent\normalfont\normalsize
+}{\par\vspace{0.6em}}
+\makeatother
+\setlength{\emergencystretch}{3em}
+
+\title{Araç Sis Ağlarında Anomali Tespiti İçin RoBERTa, TCN ve TabLLM Tabanlı Üçlü Özellik Füzyonu}
+\author{Bedirhan Civelek (425462) \and Veysel Karani Sevim (425482) \and Emre Kabaoğlu (425496)\\[2pt]
+\small Bilgisayar Mühendisliği Bölümü}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Araç sis ağları için önerilen Uyarlanabilir İşbirlikçi Saldırı Tespit Sistemi (A-CIDS), RoBERTa metin temsilleri ve Zamansal Evrişimli Ağ (TCN) dizi özellikleri çıkarır; ardından UMAP, Varyasyonel Otokodlayıcı (VAE) ile özellik seçimi ve İnce Taneli Genişletilmiş İzolasyon Ormanı (FEIF) uygular. Bu hattı yeniden ürettik (M1) ve özellik çıkarım aşamasını TabLLM tarzı bir kolla genişlettik: her tablo kaydı etiket kullanılmadan metin şablonuyla cümlelere çevrilir, dondurulmuş bir Flan-T5 kodlayıcısıyla kodlanır; ortalama havuzlanmış ara temsiller (verbalizer çıktıları değil) küçük, denetimli bir adaptörden geçirilip RoBERTa ve TCN temsilleriyle birleştirilir (M2--M4). Tüm varyantlar beş seed'de aynı sınıf dengeli \%80/\%20 bölmeleri ve sabit bir UMAP--VAE--FEIF aşamasını paylaşır. VeReMi\_Extension ve ToN-IoT alt kümelerinde (her biri $N{=}65.789$) M1 \%85,8$\pm$6,8 ve \%13,1$\pm$14,4 F1'e ulaşır; makalede bu değerler \%99,02 ve \%99,12'dir. TabLLM eklemek tutarlı bir kazanç vermez: M4 \%73,5$\pm$28,2 ve \%25,6$\pm$20,2'ye ulaşır, eşleştirilmiş farklar da seed'ler arası oynamalarından küçüktür. UMAP olmadan M1, ToN-IoT'de \%92,0 F1'e çıkar, VeReMi'de ise \%35,5'te kalır; dolayısıyla ToN-IoT'de kollar, sonraki aşamaların kullanamadığı ayırt edici bilgi taşır. VAE, FEIF ve eşik normal eğitim kayıtlarıyla kurulmuştur.
+\end{abstract}
+
+\noindent\textbf{Anahtar kelimeler:} araç sis bilişimi, saldırı tespiti, özellik füzyonu, RoBERTa, TCN, TabLLM, izolasyon ormanı.
+
+\section{Giriş}
+Araç sis ağları (VFN) tespiti araçlara ve yol kenarı birimlerine yaklaştırır; ancak açık V2X yayın kanalları bu ağları hizmet engelleme, konum sahteciliği, tekrar oynatma (replay) ve Sybil saldırılarına açık bırakır~\cite{kamel2020veremi,frimpong2025acids}. A-CIDS~\cite{frimpong2025acids}, metinsel alanların RoBERTa temsillerini zamansal/sayısal akışların TCN temsilleriyle birleştirir ve UMAP, VAE ve FEIF ile anomali tespit eder. Ancak birçok VFN ve IoT kaydı büyük ölçüde \emph{tablo} verisidir: VeReMi\_Extension beacon mesajlarında hiç serbest metin yoktur; bu yüzden RoBERTa koluna yalnızca metin olarak yazılmış mesaj alanları verilebilir.
+
+Bu çalışmada (1) A-CIDS özellik hattını, referans makalede anlatılan sınıf dengeli \%80/\%20 ve beş seed'li değerlendirmeyle yeniden ürettik (M1) ve (2) her kaydı doğal dil cümlelerine çeviren ve önceden eğitilmiş bir dil modelinin ara kodlayıcı temsilini üçüncü özellik görünümü olarak kullanan TabLLM tarzı~\cite{hegselmann2023tabllm} bir kol ekledik (M2--M4 ve isteğe bağlı dikkat füzyonu). UMAP, VAE ve FEIF ayarları sabit tutulduğu için varyantlar yalnızca özellik kollarında farklılaşır. Makalenin değerlerini, yeniden üretimimizi ve TabLLM varyantlarını yan yana raporluyor, makalenin açık bıraktığı her noktayı kendi seçimimizle birlikte belirtiyor ve üç ek inceleme sunuyoruz: adaptörün, UMAP'in ve dedektörü kurmakta kullanılan kayıtların ablasyonları; yazarların açık kodundaki gibi eğitilmemiş bir TCN; daha katı, oturum-ayrık bir bölme.
+
+\section{İlgili Çalışmalar}
+\textbf{A-CIDS}~\cite{frimpong2025acids}, yerel tespiti olasılıksal senkron uyarı paylaşımıyla (MPSP) birleştirir. Yerel hat, iki kolun temsillerini UMAP~\cite{mcinnes2018umap} ile indirger, VAE gizli boyutlarından ilk $k$ tanesini seçer ($\text{latent}=32$) ve Genişletilmiş İzolasyon Ormanı~\cite{hariri2019eif} üzerine kurulu FEIF (100 ağaç, derinlik 10, $\varepsilon=0{,}05$) ile aykırı değerleri ayırır.
+
+\textbf{RoBERTa}~\cite{liu2019roberta}, DNS sorgusu veya HTTP URI gibi log metinlerini 768 boyutlu bağlamsal temsillere dönüştürür.
+
+\textbf{TCN}~\cite{bai2018tcn}, sıralı sayısal pencereleri $\mathbf{X}_{i,t-W+1:t} \in \mathbb{R}^{F \times W}$ genişletilmiş nedensel 1B evrişimler ve artık bağlantılarla işler; son zaman adımını 32 boyutlu temsil olarak kullanırız.
+
+\textbf{TabLLM}~\cite{hegselmann2023tabllm}, sütun adlarını ve değerlerini $\texttt{serialize}(F,\mathbf{x})$ ile doğal dile çevirir ve bir istem $p$ ile birlikte T0~\cite{sanh2022multitask} modeline vererek ``Yes''/``No'' verbalizer çıktısından sınıf üretir. Biz verbalizer'ı kullanmıyor, talimatla ayarlanmış bir T5 kodlayıcısından~\cite{chung2024flant5} sürekli ara temsiller çıkarıyoruz.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_architecture.pdf}
+\caption{Önerilen üç kollu A-CIDS mimarisi. RoBERTa, nedensel TCN ve önerilen TabLLM tarzı kodlayıcı kolu \texttt{sample\_id} ile hizalanır, eğitim istatistikleriyle normalize edilir ve sabit UMAP, VAE ve FEIF modülleriyle değerlendirilir.}
+\label{fig:arch}
+\end{figure}
+
+\section{Önerilen Yöntem}
+Şekil~\ref{fig:arch}, $y_i \in \{0,1\}$ etiketli $N$ kayıt üzerindeki üç kollu hattı gösterir. Hedef etiketler ve saldırı türleri hiçbir girdiye ve serileştirmeye dahil edilmez.
+
+\textbf{1) Temel kollar (RoBERTa ve nedensel TCN):} Metinler \texttt{roberta-base} ile (en fazla 512 token) işlenir ve dikkat maskesiyle ortalama havuzlanarak $\mathbf{e}_i^{\text{rob}} \in \mathbb{R}^{768}$ elde edilir. Sayısal alanların eksik değerleri ortalamayla doldurulur, \%0,5--\%99,5 yüzdeliklerinde kırpılır ve yalnızca eğitim istatistikleriyle ölçeklenir; ardından her dizi içinde (VeReMi: gönderen--alıcı çifti; ToN-IoT: kaynak--hedef adres çifti) nedensel pencerelere ($W=8$) dönüştürülür. 3 katmanlı genişletilmiş nedensel TCN ($d_\ell=2^\ell$, çekirdek 3, 64 kanal) son adım temsilini $\mathbf{e}_i^{\text{tcn}} \in \mathbb{R}^{32}$ üretir. Makale TCN'nin nasıl eğitildiğini açıklamaz; biz onu eğitim kümesinin etiketleriyle 50 epoch eğitiyor ve sınıflandırma başlığını atıyoruz.
+
+\textbf{2) TabLLM serileştirme ve ara temsil:} \cite{hegselmann2023tabllm} çalışmasını izleyerek deterministik \emph{metin şablonları} kullanıyoruz. Kullanılan her sayısal ve kategorik öznitelik ``\texttt{The <sütun adı> is <değer>.}'' biçiminde yazılır ve etiket içermeyen bir görev istemi $p$ ile birleştirilir. Verbalizer olasılıkları yerine $(\texttt{serialize}(F,\mathbf{x}_i), p)$ girdisi önceden eğitilmiş \texttt{flan-t5-small} kodlayıcısına ($d_{\text{model}}=512$) verilir, maskeli ortalama havuzlama uygulanır ve eğitim kümesinin etiketleriyle 50 epoch eğitilen hafif bir darboğaz adaptörü $g_\psi: \mathbb{R}^{512} \to \mathbb{R}^{64}$ ile temsil iyileştirilir (yardımcı sınıflandırma başlığı atılır):
+\begin{equation}
+\mathbf{h}_i^{\text{enc}} = \frac{\sum_{t=1}^{L} m_{i,t} \mathbf{H}_{i,t}^{\text{enc}}}{\sum_{t=1}^{L} m_{i,t}}, \quad \mathbf{e}_i^{\text{tab}} = g_\psi(\mathbf{h}_i^{\text{enc}}) \in \mathbb{R}^{64}.
+\end{equation}
+
+\textbf{3) Hizalama, normalizasyon ve sabit A-CIDS modülleri:} Kollar değişmez \texttt{sample\_id} ile hizalanır. 768 boyutlu RoBERTa vektörlerinin 64 boyutlu TabLLM ve 32 boyutlu TCN vektörlerini Öklid komşuluklarında bastırmaması için her kol eğitim kümesine uydurulan \texttt{StandardScaler} ile standartlaştırılır ve $\tilde{\mathbf{e}}_i^{(b)} = \text{Scaler}_b(\mathbf{e}_i^{(b)}) / \sqrt{d_b}$ ile dengelenir. Değerlendirilen varyantlar: \textbf{M1} ($[\tilde{\mathbf{e}}^{\text{rob}}\parallel\tilde{\mathbf{e}}^{\text{tcn}}]$), \textbf{M2} ($[\tilde{\mathbf{e}}^{\text{rob}}\parallel\tilde{\mathbf{e}}^{\text{tab}}]$), \textbf{M3} ($[\tilde{\mathbf{e}}^{\text{tcn}}\parallel\tilde{\mathbf{e}}^{\text{tab}}]$), \textbf{M4} ($[\tilde{\mathbf{e}}^{\text{rob}}\parallel\tilde{\mathbf{e}}^{\text{tcn}}\parallel\tilde{\mathbf{e}}^{\text{tab}}]$) ve isteğe bağlı \textbf{M4-Attn} (her kol $\mathbb{R}^{64}$'e izdüşürülür, 4 başlıklı öz-dikkat ve öğrenilen softmax kapıları $\boldsymbol{\alpha}$ uygulanır). Sabit alt aşamalar: (i) eğitim kümesine uydurulan denetimsiz \textbf{UMAP} ($d=16$, $k_{nn}=15$, $\text{min\_dist}=0{,}1$, 200 epoch); test kayıtları onun \texttt{transform} işlemiyle yerleştirilir; (ii) normal eğitim kayıtlarıyla eğitilen \textbf{VAE} ($\text{latent}=32$, 50 epoch, batch 128, Adam $10^{-3}$, yeniden oluşturma terimi $\frac{1}{2}\lVert\mathbf{x}-\hat{\mathbf{x}}\rVert^2$ ile KL terimi); özellikler eğitim kümesinde $\text{Imp}[j]=\text{Var}(\mu_j)+\mathbb{E}[\sigma_j]$ ile sıralanır ve ilk 16 gizli boyut seçilir; (iii) normal eğitim kayıtlarıyla kurulan \textbf{FEIF} (100 eğik ağaç, derinlik 10, $\varepsilon=0{,}05$, ağaç başına 256 kayıt) ve makalenin sabit eşiği $\theta = \mu_C + 2\sigma_C$ ($\mu_C,\sigma_C$ normal eğitim kayıtlarının skorlarından). Bir hiperdüzleme $\varepsilon$'dan yakın noktalar, kendi rastgele hiperdüzlemleriyle yeniden bölünen ayrı bir grup oluşturur. Makalenin ayrıntı vermediği yerlerde bizim seçimlerimiz şunlardır: UMAP ayarları, yeniden oluşturma terimi, ağaç başına kayıt sayısı, alt hiperdüzlemlerin kurulumu ve VAE, FEIF, $\mu_C$ ile $\sigma_C$ için normal kayıtların kullanılması.
+
+\section{Deney Düzeni}
+\textbf{Veri.} Her veri kümesinden $N{=}65.789$ kayıt kullanıyoruz; \cite{frimpong2025acids} 3.146.076 ve 2.690.120 kayıt kullanır. (1) VeReMi\_Extension (\texttt{0709} senaryoları~\cite{kamel2020veremi}; DoS, konum sahteciliği, veri tekrarı ve yıkıcı Sybil; 70:30 normal:saldırı; 16 sayısal alan), iki saatin tamamından en fazla 20 ardışık mesajlık parçalar halinde örneklenmiştir. (2) ToN-IoT ağ kayıtları~\cite{booij2022toniot} (76:24; dokuz saldırı türü; 16 sayısal, 4 kategorik ve 8 metinsel log alanı), her oturumdan kesintisiz parçalar halinde örneklenmiştir. ToN-IoT için bu, elimizdeki dosyanın 50.000 normal kaydıyla makalenin 76:24 oranını koruyan en büyük örnektir; VeReMi için aynı boyutu hesaplamayı sınırlamak amacıyla seçtik. Makalenin kullandığı dosyaları belirleyemedik. Makale RoBERTa'ya verilen alanları saymaz. Biz metin olarak VeReMi'de konum, hız, gürültü, ivme ve yön değerlerini; ToN-IoT'de protokol, servis, bağlantı durumu ile DNS, HTTP, SSL ve Zeek log alanlarını veriyoruz. ToN-IoT'nin kalan on iki kategorik alanı hiçbir kolda kullanılmaz.
+
+\textbf{Train--test protokolü.} \cite{frimpong2025acids} (Bölüm~4.2--4.3) sınıf dengeli \%80/\%20 ayırmayı, farklı seed'lerle beş tekrarı ve ortalamayı anlatır. Seed değerlerini, bir doğrulama kümesini veya bölme birimini vermez. Biz 42, 123, 456, 789 ve 2025 seed'leriyle kayıt bazında bölüyoruz; bu bizim yorumumuzdur. Her seed'de sınıf oranı korunmuş 52.631 eğitim ve 13.158 test kaydı vardır. Her seed'in aynı indeksleri M1--M4, M4-Attn ve tüm ablasyonlarda kullanılır. Tüm ağlar son epoch ağırlıklarını kullanır. VAE, FEIF ve eşik normal eğitim kayıtlarıyla kurulur. Makaleden sapmamız örnek boyutudur. Yazarların açık deposu veri yükleme ve bölme içermeyen iskelet kod barındırdığından protokol makale metnini izler.
+
+\textbf{Sızıntı önlemleri.} Etiketler ve kimlik alanları hiçbir kola veya serileştirmeye girmez. Eksik değer doldurma, kırpma, ölçekleme, TCN, adaptörler, dikkat füzyonu, UMAP, VAE, ilk-$k$ seçimi, FEIF ve eşik yalnızca eğitim indeksleriyle uydurulur. Kayıt bazlı bölmede komşu kayıtlar yine de iki kümeye düşebilir: seed başına 2.048--2.068 araç (VeReMi) ve 433--471 oturum (ToN-IoT) ortaktır; TCN eğitim pencerelerinin yaklaşık \%65'i ve \%76'sı bir test kaydının öznitelik değerlerini içerir, etiketini içermez. Bu nedenle, hiçbir aracın veya oturumun paylaşılmadığı \textbf{oturum-ayrık} \%80/\%20 bölmeyi de ek deney olarak raporluyoruz.
+
+\textbf{Uygulama.} Her iki dil modeli (\texttt{roberta-base}, \texttt{flan-t5-small}; en fazla 512 token, hiçbir metin kesilmez) dondurulmuştur; TCN, adaptörler, dikkat füzyonu ve VAE, Adam ($10^{-3}$, batch 128) ile 50 epoch eğitilir. Yazılım: Python 3.13, PyTorch 2.16, Transformers 5.27, umap-learn 0.6.1, SciPy 1.18, scikit-learn 1.10. Donanım: AMD Ryzen 5 7500F, 32\,GB RAM, NVIDIA RTX 3080 (10\,GB). M1--M4 bu bilgisayarda iki seed ve iki veri kümesi için tekrarlandığında 16 durumun tümünde karışıklık matrisleri ve AUC birebir aynı çıkmıştır. Kod, yapılandırma, bölme indeksleri ve seed bazlı sonuçlar teslimle birlikte verilmiştir.
+
+\input{tables/main_results_tr.tex}
+
+\section{Sonuçlar ve Tartışma}
+\textbf{Makale ve yeniden üretim (M1).} Tablo~\ref{tab:results} üç düzeyi karşılaştırır. M1, VeReMi\_Extension'da \%85,8 F1 (FPR \%4,1), ToN-IoT'de \%13,1 F1 (FPR \%4,7) elde eder; raporlanan değerler \%99,02 ve \%99,12'dir. Seed'ler arasındaki yayılım büyüktür: \%75--91 ve \%0--41. Olası nedenler daha küçük örnek, RoBERTa girdilerine ilişkin varsayımlarımız ve makalenin açık bıraktığı ayrıntılardır (TCN eğitimi, UMAP ayarları, alt hiperdüzlemler). ToN-IoT'de M1'in AUC değeri \%87,5, recall değeri ise \%8,6'dır: saldırılar genelde normal kayıtlardan yüksek skor alır, ancak çoğu eşiğin altında kalır.
+
+\textbf{UMAP'in ve TCN'nin rolü.} UMAP olmadan (U1, Tablo~\ref{tab:supp}) M1, ToN-IoT'de \%92,0 F1'e çıkar (her seed'de \%90--93), VeReMi'de ise \%35,5'e düşer. Demek ki ToN-IoT kolları, UMAP--VAE--FEIF zincirinin tamamı çalışırken kullanılamayan ayırt edici bilgi taşır. Yazarların açık kodundaki gibi eğitilmemiş bir TCN (M1-kod), F1'i VeReMi'de \%85,8'den \%25,9'a düşürür, ToN-IoT'de ise \%13,1'den \%47,8'e çıkarır.
+
+\textbf{TabLLM'in katkısı (M2--M4).} TabLLM eklemek tutarlı bir kazanç vermez. M4, Macro-F1'i VeReMi'de $-7{,}2\pm14{,}1$ puan (5 seed'in 3'ünde M1'den iyi), ToN-IoT'de $+6{,}7\pm17{,}2$ puan (4/5 seed) değiştirir. M2, VeReMi'de beş seed'in hepsinde M1'den kötüdür ($-23{,}5$ puan); yani TabLLM orada zamansal TCN kolunun yerini tutmaz. M3, M1'e yakın kalır ($-2{,}7$ ve $+2{,}1$ puan). M4-Attn'in farkı $-12{,}2$ ve $+4{,}4$ puandır (2/5 ve 3/5 seed); ortalama TabLLM kapısı seed'ler arasında \%2 ile \%95 arasında değişir.
+
+\textbf{TabLLM mi, adaptör mü?} Her iki dil koluna aynı denetimli adaptör uygulandığında (A4 ile A1) TabLLM, ToN-IoT'de Macro-F1'e 20,3 puan ekler (5/5 seed), VeReMi'de ise 6,0 puan kaybettirir (2/5). Ham TabLLM temsilleriyle (R4 ile M1) farklar $+5{,}8$ (3/5) ve $-0{,}4$ (2/5) puandır. Dolayısıyla TabLLM yalnızca ToN-IoT'de ve iki dil kolu da adaptörden geçtiğinde her seed'de yardımcı olur.
+
+\textbf{Oturum-ayrık bölme (ek deney).} Görülmemiş araç ve oturumlarda M1, VeReMi'de \%76,6, ToN-IoT'de \%18,4 F1'e ulaşır. En yüksek ortalama VeReMi'de M3'ün (\%81,4), ToN-IoT'de M4'ündür (\%32,4); ancak hiçbir varyant beş seed'in hepsinde M1'i geçemez.
+
+\textbf{Sınıf dengesizliği ve hata türleri.} Her bölmede sınıf oranı korunur; TCN, adaptörler ve dikkat füzyonu eğitilirken saldırı sınıfına $n_{\text{normal}}/n_{\text{saldırı}}$ ağırlığı verilir; F1'in yanında Macro-F1 ve FPR de raporlanır. Hataların çoğu kaçırılan saldırılardır: beş seed toplamında M1, VeReMi'de 3.305 yanlış negatif ve 1.892 yanlış pozitif, ToN-IoT'de 14.425 ve 2.373 üretir. VeReMi'de M1 için en zor tür veri tekrarıdır (recall \%77; diğer üç saldırıda \%84--86).
+
+\textbf{Maliyet.} GPU'da toplu işlemede kayıt başına süre VeReMi'de 1,20\,ms'den (M1) 2,33\,ms'ye (M4), ToN-IoT'de 1,03'ten 2,04\,ms'ye çıkar. Süreyi dil modelleri belirler (RoBERTa 0,84--0,97\,ms, TabLLM 1,00--1,13\,ms); UMAP, VAE ve FEIF birlikte 0,13--0,25\,ms sürer.
+
+\textbf{Sınırlılıklar.} Örneklerimiz makaledeki verinin yaklaşık \%2'sidir ve daha büyük bir örneğin etkisi ölçülmemiştir. TabLLM kolu tek, küçük ve dondurulmuş bir dil modeli kullanır. VeReMi etiketleri, her göndericinin iz dosyası adındaki saldırgan kodundan alınmıştır. Oturum-ayrık ToN-IoT test kümelerinde bazı saldırı türleri nadirdir. Beş seed anlamlılık testi için yeterli olmadığından seed bazlı eşleştirilmiş farklar raporlanmıştır.
+
+\input{tables/supplementary_tr.tex}
+
+\section{Sonuç}
+A-CIDS özellik hattını \%80/\%20 bölme ve beş seed'li bir değerlendirmeyle yeniden ürettik. M1, raporlanan \%99'a karşılık VeReMi\_Extension'da \%85,8, ToN-IoT'de \%13,1 F1'e ulaştı ve seed'ler arasında büyük değişim gösterdi. TabLLM tarzı bir kol tutarlı bir kazanç vermedi ve çıkarım süresini yaklaşık iki katına çıkardı. UMAP aşaması sonucu güçlü biçimde etkiledi: çıkarılması F1'i ToN-IoT'de \%92,0'a yükseltti, VeReMi'de \%35,5'e düşürdü. Gelecek çalışmalar: daha kararlı bir UMAP--VAE--FEIF aşaması, daha büyük veya ince ayarlı bir TabLLM modeli ve daha büyük örnekler.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

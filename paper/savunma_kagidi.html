@@ -1,0 +1,150 @@
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>Savunma Çalışma Kağıdı</title><style>
+@page{size:A4;margin:17mm 16mm}body{font:10.6pt/1.45 "Segoe UI",Arial,sans-serif;color:#1b1f24;margin:0}
+h1{font-size:20pt;margin:0 0 2pt}h2{font-size:14pt;margin:17pt 0 5pt;padding-bottom:3pt;border-bottom:1.5pt solid #1f4e79;color:#1f4e79;break-after:avoid}h3{font-size:11.5pt;margin:11pt 0 3pt;break-after:avoid}
+p{margin:4pt 0}ul,ol{margin:3pt 0 5pt;padding-left:17pt}li{margin:2pt 0}table{border-collapse:collapse;width:100%;margin:6pt 0;font-size:9.5pt;break-inside:avoid}
+th,td{border:.6pt solid #b8c1cc;padding:3pt 5pt;text-align:left;vertical-align:top}th{background:#e8eef5}td.n,th.n{text-align:right;white-space:nowrap}
+.box{border-left:3pt solid #1f4e79;background:#f2f6fa;padding:6pt 10pt;margin:7pt 0;break-inside:avoid}.warn{border-color:#a33a1c;background:#fcf3ef}
+.q{break-inside:avoid;margin:8pt 0}.q b:first-child{display:block;color:#1f4e79}code{font-family:Consolas,monospace;font-size:9.2pt}.s{color:#56606b}
+.flow{display:flex;align-items:center;gap:5pt;margin:8pt 0;font-size:9.3pt;break-inside:avoid}.flow div{border:.8pt solid #1f4e79;border-radius:3pt;padding:5pt;text-align:center;flex:1}.flow span{color:#1f4e79}
+</style></head><body>
+<h1>Savunma Çalışma Kağıdı</h1><p><b>Araç Ağlarında Anomali Tespiti: RoBERTa + TCN + TabLLM</b><br><span class="s">A-CIDS (Frimpong ve ark., 2025) yeniden üretimi ve TabLLM ile genişletilmesi. Bedirhan Civelek, Veysel Karani Sevim, Emre Kabaoğlu</span></p>
+<p>Süreler dışındaki sonuç sayıları <code>results/</code> klasöründen alındı. "±" beş seed arasındaki standart sapmadır.</p>
+
+<h2>1. Proje tek bakışta</h2>
+<div class="box"><b>Tek cümle:</b> Makaledeki saldırı tespit sistemini (A-CIDS) yeniden kurduk, tablo satırlarını cümleye çevirip dil modeline okutan üçüncü bir kol (TabLLM) ekledik ve bu kolun işe yarayıp yaramadığını ölçtük.</div>
+<h3>İlk 2 dakikada söylenecekler</h3>
+<div class="box"><p>"Hocam, makaledeki A-CIDS iki kol kullanıyor: metinler için RoBERTa, zaman içinde değişen sayılar için TCN. Çıktıları UMAP, VAE ve FEIF aşamalarından geçip saldırı ya da normal kararına dönüşüyor. Bunu M1 olarak yeniden kurduk.</p>
+<p>Sonra TabLLM tarzı üçüncü bir kol ekledik: her satırı etiket kullanmadan cümlelere çevirip Flan-T5'in okuyucu kısmından bir sayı vektörü aldık. M2, M3 ve M4 ile katkısını ölçtük. Hepsinde %80 eğitim, %20 test, sınıf oranı korunarak, 5 seed kullandık.</p>
+<p>Makalenin %99'unu elde edemedik. M1, VeReMi'de ortalama %86 F1 verdi, ToN-IoT'de ise %13'te kaldı ve seed'den seed'e çok değişti. TabLLM ana karşılaştırmada tutarlı bir iyileşme sağlamadı: M4 ortalamada VeReMi'de M1'in altında, ToN-IoT'de üstünde, ama farklar seed oynamasından küçük.</p>
+<p>Nedenini araştırdık. ToN-IoT'de aynı M1, UMAP çıkarılınca %92 F1 veriyor. Yani kollar saldırıyı ayıran bilgiyi taşıyor, zorluk sonraki aşamalarda çıkıyor. Makalede yazmayan noktaları ve kendi seçimlerimizi de açıkça raporladık."</p></div>
+
+<h2>2. Kavramlar</h2>
+<table><tr><th style="width:21%">Terim</th><th>Ne demek?</th></tr>
+<tr><td>Temsil (embedding)</td><td>Bir kaydı bilgisayarın karşılaştırabileceği bir sayı listesine çevirmek</td></tr>
+<tr><td>RoBERTa</td><td>Metin okuyan hazır dil modeli. 768 sayı verir. Biz eğitmedik</td></tr>
+<tr><td>TCN</td><td>Son 8 kayda birlikte bakıp zaman içindeki değişimi 32 sayıya çeviren ağ. Yalnızca geçmişe bakar</td></tr>
+<tr><td>TabLLM kolu</td><td>Satırı cümleye çevirip Flan-T5'e okutur (512 sayı), küçük bir adaptör bunu 64 sayıya indirir</td></tr>
+<tr><td>UMAP</td><td>Uzun vektörü 16 sayıya indirir, birbirine benzeyen kayıtları yakın tutmaya çalışır</td></tr>
+<tr><td>VAE</td><td>Veriyi sıkıştırıp geri açmayı öğrenen ağ. 32 gizli boyutundan en önemli 16'sını seçeriz</td></tr>
+<tr><td>FEIF</td><td>100 rastgele ağaç. Bir kaydı ne kadar çabuk yalnız bırakırsa kayıt o kadar şüphelidir</td></tr>
+<tr><td>Eşik (θ)</td><td>Ortalama puan + 2 × standart sapma. Puan buna ulaşırsa "saldırı" denir</td></tr>
+<tr><td>Seed</td><td>Rastgeleliğin başlangıç sayısı. 5 seed = 5 farklı bölme ve 5 ayrı eğitim</td></tr>
+<tr><td>Precision / Recall</td><td>"Saldırı" dediklerimizin kaçı doğru? / Gerçek saldırıların kaçını yakaladık?</td></tr>
+<tr><td>F1 / Macro-F1</td><td>Precision ile recall'un dengeli ortalaması / saldırı ve normal sınıflarının F1 ortalaması</td></tr>
+<tr><td>FPR / AUC</td><td>Normal kayıtlara verilen yanlış alarm oranı / eşikten bağımsız ayırma gücü (50 = yazı tura)</td></tr>
+<tr><td>Ablasyon</td><td>Bir parçayı çıkarıp ya da değiştirip etkisine bakmak</td></tr></table>
+
+<h2>3. Veri kümeleri</h2>
+<table><tr><th></th><th>VeReMi Extension (0709)</th><th>ToN-IoT</th></tr>
+<tr><td>Ne verisi?</td><td>Araçların birbirine gönderdiği konum ve hız mesajları</td><td>IoT ağ trafiği kayıtları</td></tr>
+<tr><td>Bizim kullandığımız</td><td>65.789 (46.052 normal, 19.737 saldırı)</td><td>65.789 (50.000 normal, 15.789 saldırı)</td></tr>
+<tr><td>Normal : saldırı</td><td>70 : 30</td><td>76 : 24</td></tr>
+<tr><td>Saldırılar</td><td>DoS, sahte konum, tekrar (replay), Sybil</td><td>9 tür: DoS, DDoS, XSS, enjeksiyon, parola, tarama, arka kapı, fidye yazılımı, MITM</td></tr>
+<tr><td>Makaledeki boyut</td><td>3.146.076</td><td>2.690.120</td></tr></table>
+<p><b>Neden 65.789?</b> ToN-IoT dosyamızda 50.000 normal kayıt var. Makalenin %76 normal oranını korumak için 50.000 / 0,76 = 65.789. VeReMi'de aynı sayıyı hesaplama süresi için biz seçtik.</p>
+
+<h2>4. Bir kaydın yolculuğu</h2>
+<div class="flow"><div>RoBERTa<br>768</div><div>TCN<br>32</div><div>TabLLM<br>512 → 64</div><span>→</span><div>Ölçekle ve yan yana koy<br>M4: 864</div><span>→</span><div>UMAP<br>16</div><span>→</span><div>VAE<br>32 → 16</div><span>→</span><div>FEIF<br>puan</div><span>→</span><div>Eşik<br>karar</div></div>
+<p>Aynı VeReMi mesajının iki dil koluna verilen hali:</p>
+<p><b>RoBERTa:</b> <code>BSM position 192.25 623.20 | position noise 3.426 3.193 | speed 1.99 -13.81 | ...</code><br><b>TabLLM:</b> <code>The beacon inter-arrival time is 1.000 seconds. ... The vehicle position x is 192.25 meters. ...</code></p>
+<h3>Hangi parça neyle eğitildi?</h3>
+<table><tr><th>Parça</th><th>Eğitim</th><th>Etiket kullanıldı mı?</th></tr>
+<tr><td>RoBERTa, Flan-T5</td><td>Hazır model, eğitmedik</td><td>Hayır</td></tr>
+<tr><td>TCN, TabLLM adaptörü</td><td>Eğitim kayıtları, 50 epoch</td><td><b>Evet</b> (yalnızca eğitim kayıtlarının etiketi)</td></tr>
+<tr><td>UMAP</td><td>Eğitim kayıtlarının tamamı</td><td>Hayır</td></tr>
+<tr><td>VAE, FEIF, eşik</td><td>Eğitimdeki <b>normal</b> kayıtlar</td><td>Yalnızca normalleri seçmek için</td></tr></table>
+
+<h2>5. Protokol ve makaleden farklar</h2>
+<p><b>Makale:</b> %80/%20, sınıf oranı korunarak, 5 farklı seed'in ortalaması. Seed değerlerini ve bölmenin kayıt mı araç mı bazında yapıldığını yazmıyor.</p>
+<p><b>Biz:</b> Aynı oran, kayıt bazında bölme (bizim yorumumuz), seed'ler 42, 123, 456, 789, 2025. Eğitim 52.631, test 13.158 kayıt. M1-M4 aynı bölmeleri kullanıyor. Ayrı doğrulama kümesi yok.</p>
+<table><tr><th style="width:27%">Konu</th><th>Ne yaptık?</th><th>Neden?</th></tr>
+<tr><td><b>VAE, FEIF ve eşik yalnızca normal kayıtlarla</b> (bizim seçimimiz)</td><td>Makale hangi eğitim kayıtlarının kullanıldığını belirtmiyor. Eğitimin tamamıyla kurulan hali T1-T4</td><td>FEIF aykırı olanı yakalar; saldırı oranı %24-30 iken saldırılar aykırı kalmıyor</td></tr>
+<tr><td>Veri boyutu (sapma)</td><td>65.789 kayıt</td><td>Makalenin dosyalarını bulamadık; VeReMi'de süre</td></tr>
+<tr><td>TCN'nin eğitimi (varsayım)</td><td>Etiketlerle, 50 epoch</td><td>Makale nasıl eğitildiğini yazmıyor</td></tr>
+<tr><td>RoBERTa girdileri (varsayım)</td><td>VeReMi'de mesajın alanları; ToN-IoT'de protokol, servis, durum ve log metinleri</td><td>Makale alanları saymıyor</td></tr>
+<tr><td>UMAP ayarları (varsayım)</td><td>16 boyut, 15 komşu, 200 epoch</td><td>Makalede yok</td></tr>
+<tr><td>FEIF'in ek kesimleri (varsayım)</td><td>Çizgiye 0,05'ten yakın noktalar ayrı grup olup yeniden bölünüyor</td><td>Makale nasıl üretildiklerini açıklamıyor</td></tr></table>
+<h3>Veri sızıntısı</h3>
+<ul><li>Etiketler hiçbir kolun girdisine ya da cümleye yazılmıyor.</li><li>Ölçekleme, TCN, adaptör, UMAP, VAE, FEIF ve eşik yalnızca eğitim kayıtlarından öğreniliyor.</li>
+<li><b>Açıkça söylenecek sınır:</b> Kayıt bazlı bölmede aynı aracın komşu mesajları iki tarafa düşebiliyor. TCN 8 kayıtlık pencere kullandığı için eğitim pencerelerinin yaklaşık %65'inde (VeReMi) ve %76'sında (ToN-IoT) bir test kaydının <b>sayıları</b> bulunuyor, etiketi bulunmuyor.</li>
+<li>Bu yüzden araçları/oturumları tamamen ayıran ek deney yaptık. Orada ortak araç da böyle pencere de yok.</li></ul>
+
+<h2>6. Sonuçlar</h2>
+<h3>Ana tablo (%, 5 seed ortalaması)</h3>
+<table><tr><th>Veri</th><th>Deney</th><th class="n">Precision</th><th class="n">Recall</th><th class="n">F1</th><th class="n">Macro-F1</th><th class="n">FPR</th><th class="n">ms</th></tr>
+<tr><td rowspan="6">VeReMi</td><td>Makale</td><td class="n">99,05</td><td class="n">98,92</td><td class="n">99,02</td><td class="n">yok</td><td class="n">2,00</td><td class="n">55*</td></tr>
+<tr><td>M1 RoBERTa+TCN</td><td class="n">90,0</td><td class="n">83,3</td><td class="n"><b>85,8 ± 6,8</b></td><td class="n">90,1</td><td class="n">4,1</td><td class="n">1,20</td></tr>
+<tr><td>M2 RoBERTa+TabLLM</td><td class="n">73,1</td><td class="n">36,3</td><td class="n">47,4 ± 19,1</td><td class="n">66,6</td><td class="n">4,5</td><td class="n">2,33</td></tr>
+<tr><td>M3 TCN+TabLLM</td><td class="n">85,9</td><td class="n">80,1</td><td class="n">81,6 ± 13,6</td><td class="n">87,5</td><td class="n">5,4</td><td class="n">1,27</td></tr>
+<tr><td>M4 Üçü</td><td class="n">83,6</td><td class="n">70,3</td><td class="n">73,5 ± 28,2</td><td class="n">82,9</td><td class="n">3,8</td><td class="n">2,33</td></tr>
+<tr><td>M4-Attn</td><td class="n">73,7</td><td class="n">63,0</td><td class="n">65,7 ± 31,9</td><td class="n">78,0</td><td class="n">5,4</td><td class="n">ölçülmedi</td></tr>
+<tr><td rowspan="6">ToN-IoT</td><td>Makale</td><td class="n">99,18</td><td class="n">99,04</td><td class="n">99,12</td><td class="n">yok</td><td class="n">2,00</td><td class="n">55*</td></tr>
+<tr><td>M1</td><td class="n">28,7</td><td class="n">8,6</td><td class="n">13,1 ± 14,4</td><td class="n">49,0</td><td class="n">4,7</td><td class="n">1,03</td></tr>
+<tr><td>M2</td><td class="n">21,3</td><td class="n">7,8</td><td class="n">11,4 ± 11,9</td><td class="n">47,8</td><td class="n">5,9</td><td class="n">2,03</td></tr>
+<tr><td>M3</td><td class="n">30,8</td><td class="n">13,3</td><td class="n">18,5 ± 10,3</td><td class="n">51,1</td><td class="n">8,2</td><td class="n">1,16</td></tr>
+<tr><td>M4</td><td class="n">43,1</td><td class="n">19,9</td><td class="n"><b>25,6 ± 20,2</b></td><td class="n">55,7</td><td class="n">6,0</td><td class="n">2,04</td></tr>
+<tr><td>M4-Attn</td><td class="n">34,5</td><td class="n">19,2</td><td class="n">24,5 ± 6,7</td><td class="n">53,4</td><td class="n">12,0</td><td class="n">ölçülmedi</td></tr></table>
+<p class="s">*Makalenin 55 ms'si RTX 4090'da VAE+FEIF süresi. Bizimki RTX 3080'de, kayıtlar gruplar halinde işlenirken kayıt başına süre; metin ve pencere hazırlığı hariç. Doğrudan karşılaştırılamaz.</p>
+<h3>Seed seed F1 (%)</h3>
+<table><tr><th>Seed</th><th class="n">42</th><th class="n">123</th><th class="n">456</th><th class="n">789</th><th class="n">2025</th></tr>
+<tr><td>VeReMi M1</td><td class="n">91</td><td class="n">91</td><td class="n">75</td><td class="n">91</td><td class="n">81</td></tr><tr><td>VeReMi M4</td><td class="n">93</td><td class="n">92</td><td class="n">19</td><td class="n">72</td><td class="n">91</td></tr>
+<tr><td>ToN-IoT M1</td><td class="n">0</td><td class="n">5</td><td class="n">13</td><td class="n">41</td><td class="n">7</td></tr><tr><td>ToN-IoT M4</td><td class="n">66</td><td class="n">19</td><td class="n">16</td><td class="n">10</td><td class="n">18</td></tr></table>
+<h3>Ek sonuçlar: F1 (%)</h3>
+<table><tr><th>Deney</th><th class="n">VeReMi</th><th class="n">ToN-IoT</th><th>Ne öğretiyor?</th></tr>
+<tr><td>M1 (karşılaştırma için)</td><td class="n">85,8</td><td class="n">13,1</td><td></td></tr>
+<tr><td>U1: UMAP'siz M1</td><td class="n">35,5</td><td class="n"><b>92,0</b></td><td>UMAP ToN-IoT'de zarar veriyor, VeReMi'de gerekli</td></tr>
+<tr><td>T1: M1, eğitimin tamamıyla</td><td class="n">4,2</td><td class="n">0,3</td><td>Eğitimin tamamıyla kurulunca çöküyor</td></tr>
+<tr><td>T4: M4, eğitimin tamamıyla</td><td class="n">21,7</td><td class="n">0,4</td><td>Aynı</td></tr>
+<tr><td>M1-code: eğitilmemiş TCN</td><td class="n">25,9</td><td class="n">47,8</td><td>TCN'yi eğitmek VeReMi'de şart, ToN-IoT'de değil</td></tr>
+<tr><td>A1 → A4: RoBERTa'ya da adaptör</td><td class="n">81,0 → 70,8</td><td class="n">3,9 → 41,9</td><td>Bu düzende TabLLM ToN-IoT'de 5/5 seed'de iyi, VeReMi'de değil</td></tr>
+<tr><td>R4: M4, adaptörsüz TabLLM</td><td class="n">85,3</td><td class="n">23,6</td><td>Adaptör olmadan da M1'e karşı net üstünlük yok</td></tr>
+<tr><td>Araç/oturum ayrık M1</td><td class="n">76,6</td><td class="n">18,4</td><td rowspan="2">Görülmemiş araçlarda da net kazanan yok</td></tr><tr><td>Araç/oturum ayrık M4</td><td class="n">68,1</td><td class="n">32,4</td></tr></table>
+<h3>Akılda kalacak 5 mesaj</h3>
+<ol><li><b>%99 tekrarlanamadı.</b> Makalede açıklanan bilgilerle VeReMi'de %86, ToN-IoT'de %13 F1 aldık.</li>
+<li><b>TabLLM'in tutarlı katkısı görülmedi.</b> M4, M1'i Macro-F1'de VeReMi'de 5 seed'in 3'ünde, ToN-IoT'de 4'ünde geçti. Ortalama farklar −7,2 ve +6,7 puan, ama farkların sapması 14 ve 17 puan.</li>
+<li><b>VeReMi'de TCN önemli.</b> TCN'siz M2, 5 seed'in beşinde de M1'den kötü.</li>
+<li><b>ToN-IoT'de kollar bilgiyi taşıyor, sonraki aşamalar yakalayamıyor.</b> UMAP çıkınca F1 %92.</li>
+<li><b>TabLLM süreyi yaklaşık iki katına çıkarıyor.</b> VeReMi'de 1,20'den 2,33 ms'ye.</li></ol>
+<div class="box warn"><b>Bunları söylemeyin, eski sonuçlara aitti:</b> "M1 %96 F1 verdi", "TabLLM yanlış alarmı yarıya indirdi", "attention bütün seed'lerde daha iyi", "görülmemiş araçlarda TabLLM 5-7 puan kazandırıyor", "eşiği doğrulama kümesinde seçtik", "10 bin kayıt kullandık".</div>
+
+<h2>7. Hata türleri ve dengesizlik</h2>
+<ul><li><b>Ana hata, saldırıyı kaçırmak.</b> Beş seed toplamında VeReMi M1: 3.305 kaçan, 1.892 yanlış alarm. ToN-IoT M1: 14.425 kaçan, 2.373 yanlış alarm.</li>
+<li>VeReMi'de en zor tür tekrar (replay): M1 %77'sini yakalıyor, diğer üç türün %84-86'sını.</li>
+<li><b>ToN-IoT M1'de AUC %87,5, F1 %13.</b> Saldırılar genelde daha yüksek puan alıyor, ama çoğu eşiği aşamıyor.</li>
+<li><b>Dengesizlik:</b> Oran her bölmede korunuyor, TCN ve adaptör eğitiminde saldırıya ek ağırlık veriliyor, Macro-F1 ve FPR ayrıca raporlanıyor.</li></ul>
+
+<h2>8. Hoca sorarsa</h2>
+<div class="q"><b>1. Makalede %99, sizde neden bu kadar düşük?</b>Kesin nedeni bilmiyoruz, çünkü makale seed bazlı sonuç, UMAP ayarı, TCN eğitimi ve RoBERTa alanlarını vermiyor; dosyaları da bulamadık. Gösterebildiğimiz şu: ToN-IoT'de aynı kollar UMAP olmadan %92 F1 veriyor. Yani sonuç, makalede yazmayan ayrıntılara çok duyarlı.</div>
+<div class="q"><b>2. Kodunuzda hata olmadığını nereden biliyorsunuz?</b>Tam garanti veremeyiz, ama kontrol ettik: metrikler karışıklık matrisinden ayrıca hesaplandı, dil modeli çıktıları işlemcide yeniden üretilip karşılaştırıldı, aynı ayarla yeniden çalıştırılan denemeler birebir aynı sonucu verdi. Aynı kod UMAP olmadan ToN-IoT'de %92 veriyor.</div>
+<div class="q"><b>3. Neden VAE ve FEIF'i yalnızca normal kayıtlarla kurdunuz?</b>FEIF aykırı olanı yakalar: bir kayıt çoğunluktan ne kadar farklıysa o kadar çabuk yalnız kalır. Bunun için saldırıların az ve farklı olması gerekir. Bizim eğitim verimizde saldırı oranı %24-30, yani aykırı sayılamayacak kadar kalabalık. Normal kayıtlarla kurunca model olağanı öğreniyor, testte gelen saldırılar aykırı kalıyor. Makale yalnızca "eğitim verisi" diyor, saldırıların çıkarılıp çıkarılmadığını belirtmiyor. Eğitimin tamamıyla kurulan hali de tabloda (T1-T4): F1 VeReMi'de %4-22, ToN-IoT'de %1'in altında.</div>
+<div class="q"><b>4. O zaman UMAP'i neden çıkarmadınız?</b>Ödev UMAP'in sabit kalmasını istiyor ve makalenin parçası. VeReMi'de çıkarınca F1 %86'dan %36'ya düşüyor. ToN-IoT'deki kazancı da test sonucunda gördük; ona göre ana yöntemi değiştirmek test verisine göre seçim olurdu.</div>
+<div class="q"><b>5. TabLLM işe yaradı mı?</b>Ana karşılaştırmada tutarlı bir katkı göremedik. Yalnız RoBERTa'ya da aynı adaptör takıldığında (A1-A4) ToN-IoT'de 5 seed'in beşinde yardımcı oldu, VeReMi'de olmadı. Sonuç "TabLLM işe yaramaz" değil, "küçük ve ince ayar yapılmamış bir modelle kurduğumuz kol tutarlı katkı vermedi".</div>
+<div class="q"><b>6. TabLLM sınıflandırıcıdır, temsili nasıl aldınız?</b>Cevap üreten kısmı (decoder) kullanmadık. Encoder'ın son katmanındaki temsillerin ortalamasını aldık (512 sayı), adaptörle 64'e indirdik. Bu yüzden "TabLLM tarzı kol" diyoruz. Asıl TabLLM çok daha büyük T0 modelini az sayıda etiketli örnekle ince ayarlıyor.</div>
+<div class="q"><b>7. TCN'yi neden etiketle eğittiniz?</b>Makale nasıl eğittiğini yazmıyor, yazarların açık kodunda TCN hiç eğitilmiyor. İkisini de ölçtük: eğitilmemiş TCN VeReMi'de F1'i %86'dan %26'ya düşürüyor, ToN-IoT'de ise %13'ten %48'e çıkarıyor.</div>
+<div class="q"><b>8. Veri sızıntısı var mı?</b>Etiket sızıntısı yok; öğrenen her şey yalnızca eğitim kayıtlarıyla kuruluyor. Kayıt bazlı bölmenin doğasından gelen bir sınır var: komşu mesajlar iki tarafa düşüyor ve TCN pencerelerine test kayıtlarının sayıları girebiliyor. Oturum-ayrık deneyde bu yok; orada M1 VeReMi'de %76,6 F1 aldı.</div>
+<div class="q"><b>9. Neden verinin tamamını kullanmadınız?</b>ToN-IoT'de makalenin sayısına ulaşan bir dosya bulamadık; elimizdeki dosyada makalenin oranını koruyan en büyük örneği aldık. VeReMi'de hesaplama süresi için aynı boyutu seçtik. Daha büyük örneğin etkisini ölçmedik.</div>
+<div class="q"><b>10. Önceki sürümünüzde %96 yok muydu?</b>Vardı. O sürüm makalede olmayan yardımlar kullanıyordu: FEIF'e VAE'nin hata bilgisini de veriyor, eşiği etiketlere göre ayarlıyordu. Verisi de daha küçük ve kolaydı (10.000 kayıt). Makalenin yazdığına yaklaşmak için bunları çıkardık ve bütün deneyleri yeniden çalıştırdık.</div>
+<div class="q"><b>11. Sonuçlar seed'ler arasında neden bu kadar oynuyor?</b>Her seed'de bölme, eğitim ve UMAP yerleşimi değişiyor. Puanlar eşiğe yakın toplandığı için küçük bir kayma çok sayıda saldırıyı eşiğin altına itebiliyor. Hangi payın hangisinden geldiğini ayrıca ölçmedik.</div>
+<div class="q"><b>12. Yazarların kodunu kullandınız mı?</b>Hayır. Depoda veri yükleme ve bölme yok, TCN eğitilmiyor, VAE yok. Sistemi makale metnine göre kendimiz yazdık.</div>
+<div class="q"><b>13. Uyarı paylaşma modülünü (MPSP) yaptınız mı?</b>Hayır, ödev tespit kısmını ve özellik kollarını istiyor.</div>
+
+<h2>9. Dosyalar ve gösterim</h2>
+<table><tr><th style="width:36%">Dosya</th><th>Ne yapar?</th></tr>
+<tr><td><code>src/preprocessing.py</code></td><td>Alanlar, TabLLM cümleleri, bölme, TCN pencereleri. Sızıntı sorusunda açın</td></tr>
+<tr><td><code>src/branch_roberta.py</code>, <code>branch_tcn.py</code>, <code>branch_tabllm.py</code></td><td>Üç özellik kolu</td></tr>
+<tr><td><code>src/fusion.py</code></td><td>Ölçekleme ve M1-M4'ü birleştirme</td></tr><tr><td><code>src/downstream_acids.py</code></td><td>UMAP, VAE, FEIF ve eşik</td></tr>
+<tr><td><code>src/evaluation.py</code></td><td>Metrikler</td></tr><tr><td><code>configs/default_config.json</code></td><td>Bütün ayarlar</td></tr>
+<tr><td><code>scripts/run_experiments.py</code></td><td>Bütün deneyler (GPU ile yaklaşık 3 saat)</td></tr><tr><td><code>results/</code></td><td>Sonuçlar ve karışıklık matrisleri</td></tr></table>
+<div class="box"><b>"Çalıştırın" derse:</b> <code>demo/calistir.bat</code>. Eğitim yapmaz; kayıtlı modeli yükleyip 10 test kaydını baştan sona işler. Bütün test kümesi için: <code>demo\calistir.bat --veri veremi --model M4 --tam</code><br><b>Söyleyin:</b> "Bu tek bir seed (42). VeReMi M4 burada %93, 5 seed ortalaması ise %73,5."</div>
+<div class="box warn"><b>Savunmada <code>run_experiments.py</code> çalıştırmayın.</b> Kısa ayarla bile <code>results/</code> içindeki özet tabloların üzerine yazar.</div>
+<h3>Üç kişilik iş bölümü önerisi</h3>
+<table><tr><th>Kişi</th><th>Konu</th><th>Dosyalar</th></tr><tr><td>1</td><td>Makale, veri, bölme, sızıntı, M1</td><td><code>preprocessing.py</code>, <code>branch_roberta.py</code>, <code>branch_tcn.py</code></td></tr>
+<tr><td>2</td><td>TabLLM, birleştirme, M2-M4, adaptör ablasyonu</td><td><code>branch_tabllm.py</code>, <code>fusion.py</code></td></tr><tr><td>3</td><td>UMAP-VAE-FEIF, sonuçlar, U1 ve T1-T4, sınırlılıklar</td><td><code>downstream_acids.py</code>, <code>results/</code></td></tr></table>
+
+<h2>10. Ezber kartı</h2>
+<table><tr><th>Bilgi</th><th>Değer</th></tr><tr><td>Kayıt / eğitim / test</td><td>65.789 / 52.631 / 13.158 (her veri kümesi)</td></tr><tr><td>Seed'ler</td><td>42, 123, 456, 789, 2025</td></tr>
+<tr><td>Boyutlar</td><td>RoBERTa 768, TCN 32, TabLLM 512 → 64, UMAP 16, VAE 32 → 16</td></tr><tr><td>FEIF</td><td>100 ağaç, derinlik 10, yakınlık sınırı 0,05, eşik ortalama + 2σ</td></tr>
+<tr><td>Makale F1 (VeReMi / ToN-IoT)</td><td>%99,02 / %99,12</td></tr><tr><td>M1 F1</td><td><b>%85,8 / %13,1</b></td></tr><tr><td>M4 F1</td><td><b>%73,5 / %25,6</b></td></tr><tr><td>UMAP'siz M1 F1</td><td>%35,5 / %92,0</td></tr>
+<tr><td>Eğitimin tamamıyla M1 F1</td><td>%4,2 / %0,3</td></tr><tr><td>M1 → M4 süresi</td><td>1,20 → 2,33 ms / 1,03 → 2,04 ms</td></tr></table>
+<p><b>Bilmediğiniz soruda uydurmayın:</b> "Bunu ölçmedik" demek yeterli ve doğru bir cevaptır.</p>
+</body></html>

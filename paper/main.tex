@@ -1,0 +1,116 @@
+\documentclass[conference,10pt]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\textfloatsep}{5pt plus 1pt minus 2pt}
+\setlength{\dbltextfloatsep}{5pt plus 1pt minus 2pt}
+\setlength{\floatsep}{4pt plus 1pt minus 2pt}
+\setlength{\abovecaptionskip}{2.5pt}
+\setlength{\belowcaptionskip}{1.5pt}
+
+\begin{document}
+
+\title{Tri-Modal Feature Fusion with RoBERTa, TCN, and TabLLM for Anomaly Detection in Vehicular Fog Networks}
+
+\author{
+\IEEEauthorblockN{Bedirhan Civelek}
+\IEEEauthorblockA{\textit{Student ID: 425462}\\
+Dept. of Computer Engineering}
+\and
+\IEEEauthorblockN{Veysel Karani Sevim}
+\IEEEauthorblockA{\textit{Student ID: 425482}\\
+Dept. of Computer Engineering}
+\and
+\IEEEauthorblockN{Emre Kabao\u{g}lu}
+\IEEEauthorblockA{\textit{Student ID: 425496}\\
+Dept. of Computer Engineering}
+}
+
+\maketitle
+
+\begin{abstract}
+The Adaptive Collaborative Intrusion Detection System (A-CIDS) for vehicular fog networks extracts RoBERTa text embeddings and Temporal Convolutional Network (TCN) sequence features, followed by UMAP, Variational Autoencoder (VAE) feature selection and a Fine-Grained Extended Isolation Forest (FEIF). We reproduce this pipeline (M1) and extend its feature-extraction stage with a TabLLM-style branch: label-free text-template serializations of each tabular record are encoded by a frozen Flan-T5 encoder, and its mean-pooled intermediate states (not verbalizer outputs) pass through a small supervised adapter and are fused with the RoBERTa and TCN embeddings (M2--M4). All variants share class-stratified 80/20 splits over five seeds and a fixed UMAP--VAE--FEIF stage. On VeReMi\_Extension and ToN-IoT subsets ($N{=}65{,}789$ each), M1 reaches 85.8$\pm$6.8\% and 13.1$\pm$14.4\% F1, versus 99.02\% and 99.12\% reported. Adding TabLLM gives no consistent gain: M4 reaches 73.5$\pm$28.2\% and 25.6$\pm$20.2\%, and the paired differences are smaller than their seed-to-seed spread. Without UMAP, M1 reaches 92.0\% F1 on ToN-IoT but only 35.5\% on VeReMi, so on ToN-IoT the branches carry discriminative information that the later stages fail to use. The VAE, FEIF and threshold are fitted on normal training records.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Vehicular fog computing, intrusion detection, feature fusion, RoBERTa, TCN, TabLLM, isolation forest.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Vehicular fog computing networks (VFNs) move detection close to vehicles and roadside units, but open V2X broadcast channels expose them to denial-of-service, position falsification, replay and Sybil attacks~\cite{kamel2020veremi,frimpong2025acids}. A-CIDS~\cite{frimpong2025acids} combines RoBERTa embeddings of textual fields with TCN embeddings of temporal/numeric streams and detects anomalies with UMAP, a VAE and FEIF. Many VFN and IoT records, however, are mostly \emph{tabular}: VeReMi\_Extension beacons carry no free text at all, so the RoBERTa branch can only be given message fields written as text.
+
+We (1) reproduce the A-CIDS feature pipeline (M1) with the 80/20 stratified, five-seed evaluation described in the reference paper, and (2) add a TabLLM-style~\cite{hegselmann2023tabllm} branch that turns each record into natural-language sentences and uses the intermediate encoder representation of a pretrained language model as a third feature view (M2--M4, plus an optional attention fusion). UMAP, VAE and FEIF settings are kept fixed, so the variants differ only in their feature branches. We report the paper's numbers, our reproduction and the TabLLM variants side by side, state every point the paper leaves open together with our choice, and add three supplementary analyses: ablations of the adapter, of UMAP and of the records used to fit the detector; an untrained TCN as in the authors' public code; and a stricter session-disjoint split.
+
+\section{Related Work}
+\textbf{A-CIDS}~\cite{frimpong2025acids} pairs local ML detection with Modified Probabilistic Synchronous Parallel (MPSP) alert sharing. Its local pipeline fuses dual embeddings via UMAP~\cite{mcinnes2018umap}, selects top-$k$ VAE latent dimensions ($\text{latent}=32$), and isolates outliers via FEIF ($100$ trees, depth $10$, $\varepsilon=0.05$) building on Extended Isolation Forest (EIF)~\cite{hariri2019eif}.
+
+\textbf{RoBERTa}~\cite{liu2019roberta} maps tokenized unstructured log strings (e.g., DNS queries, HTTP URIs) to $768$-d contextual embeddings via bidirectional self-attention to capture payload semantics.
+
+\textbf{TCNs}~\cite{bai2018tcn} process ordered numeric windows $\mathbf{X}_{i,t-W+1:t} \in \mathbb{R}^{F \times W}$ with dilated causal 1D convolutions and residual connections; we use the last time step as a $32$-d embedding.
+
+\textbf{TabLLM}~\cite{hegselmann2023tabllm} serializes column names $F$ and values $\mathbf{x}$ into natural-language strings $\texttt{serialize}(F,\mathbf{x})$ with prompt $p$, originally decoding verbalizer tokens (\texttt{``Yes''}/\texttt{``No''}) via T0~\cite{sanh2022multitask}. In contrast, we bypass verbalizer decoding and extract continuous intermediate representations from an instruction-tuned T5 encoder~\cite{chung2024flant5} for multi-modal anomaly fusion.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig_architecture.pdf}
+\caption{Proposed tri-modal A-CIDS architecture. RoBERTa, causal TCN and the proposed TabLLM-style encoder branch are aligned by \texttt{sample\_id}, normalized with training statistics and evaluated with fixed UMAP, VAE and FEIF modules.}
+\label{fig:arch}
+\end{figure*}
+
+\section{Proposed Method}
+Fig.~\ref{fig:arch} depicts our tri-modal pipeline over $N$ session-ordered records $\mathcal{D}$ with binary labels $y_i \in \{0, 1\}$. Target labels and attack tags are strictly excluded from all inputs and serializations.
+
+\textbf{1) Baseline Branches (RoBERTa \& Causal TCN):} Text strings $x_i^{\text{text}}$ are tokenized via \texttt{roberta-base} (max length $512$) and attention-mask mean-pooled to yield $\mathbf{e}_i^{\text{rob}} \in \mathbb{R}^{768}$. Numeric attributes are mean-imputed, clipped to the 0.5--99.5 percentiles and standardized using $\mathcal{I}_{\text{train}}$ statistics only, and formed into causal windows ($W=8$) within each sequence (VeReMi: sender--receiver pair; ToN-IoT: source--destination address pair). A 3-layer dilated causal TCN ($d_\ell=2^\ell$, kernel $3$, $64$ channels) outputs last-step embeddings $\mathbf{e}_i^{\text{tcn}} \in \mathbb{R}^{32}$. The paper does not describe how the TCN is trained; we train it for 50 epochs with the labels of $\mathcal{I}_{\text{train}}$ and discard its classification head.
+
+\textbf{2) TabLLM Serialization \& Intermediate Embedding:} Following~\cite{hegselmann2023tabllm}, we use deterministic \emph{Text Templates}. Each used numeric and categorical attribute $(f_j, x_{i,j})$ is serialized as \texttt{``The <column name> is <value>.''} and paired with a label-free task prompt $p$. Rather than computing decoder verbalizer probabilities, we pass $(\texttt{serialize}(F,\mathbf{x}_i), p)$ into the encoder of pretrained \texttt{flan-t5-small} ($d_{\text{model}}=512$, sharing T0's T5 encoder architecture), apply masked mean pooling, and refine task-relevant tabular geometry via a lightweight bottleneck adapter $g_\psi: \mathbb{R}^{512} \to \mathbb{R}^{64}$ trained for 50 epochs with the labels of $\mathcal{I}_{\text{train}}$ (discarding its auxiliary head):
+\begin{equation}
+\mathbf{h}_i^{\text{enc}} = \frac{\sum_{t=1}^{L} m_{i,t} \mathbf{H}_{i,t}^{\text{enc}}}{\sum_{t=1}^{L} m_{i,t}}, \quad \mathbf{e}_i^{\text{tab}} = g_\psi(\mathbf{h}_i^{\text{enc}}) \in \mathbb{R}^{64}.
+\end{equation}
+
+\textbf{3) Alignment, Normalization, and Fixed A-CIDS Modules:} Branches are aligned by immutable \texttt{sample\_id}. To prevent $768$-d RoBERTa vectors from dominating $64$-d TabLLM and $32$-d TCN vectors in Euclidean UMAP neighborhoods ($\sqrt{768/32}\approx 4.9\times$), each branch undergoes $\mathcal{I}_{\text{train}}$-fitted \texttt{StandardScaler} followed by energy-balanced scaling $\tilde{\mathbf{e}}_i^{(b)} = \text{Scaler}_b(\mathbf{e}_i^{(b)}) / \sqrt{d_b}$. We evaluate \textbf{M1} ($[\tilde{\mathbf{e}}^{\text{rob}}\parallel\tilde{\mathbf{e}}^{\text{tcn}}]$, $800$-d), \textbf{M2} ($[\tilde{\mathbf{e}}^{\text{rob}}\parallel\tilde{\mathbf{e}}^{\text{tab}}]$, $832$-d), \textbf{M3} ($[\tilde{\mathbf{e}}^{\text{tcn}}\parallel\tilde{\mathbf{e}}^{\text{tab}}]$, $96$-d), \textbf{M4} ($[\tilde{\mathbf{e}}^{\text{rob}}\parallel\tilde{\mathbf{e}}^{\text{tcn}}\parallel\tilde{\mathbf{e}}^{\text{tab}}]$, $864$-d), and optional \textbf{M4-Attn} (projecting each branch to $\mathbb{R}^{64}$ with 4-head self-attention and learned softmax gates $\boldsymbol{\alpha}$ on $\mathcal{I}_{\text{train}}$, $192$-d). Fixed downstream stages comprise: (i) unsupervised \textbf{UMAP} ($d=16$, $k_{nn}=15$, $\text{min\_dist}=0.1$, $200$ epochs) fitted on $\mathcal{I}_{\text{train}}$; test records are placed with its \texttt{transform}; (ii) \textbf{VAE} ($\text{latent}=32$, $50$ epochs, batch $128$, Adam $10^{-3}$, reconstruction term $\frac{1}{2}\lVert\mathbf{x}-\hat{\mathbf{x}}\rVert^2$ plus the KL term) fitted on benign $\mathcal{I}_{\text{train}}$, ranking features by $\text{Imp}[j]=\text{Var}(\mu_j)+\mathbb{E}[\sigma_j]$ over $\mathcal{I}_{\text{train}}$ to select the top-$16$ latents; and (iii) \textbf{FEIF} ($100$ oblique trees, depth $10$, $\varepsilon=0.05$, $256$ records per tree), fitted on benign $\mathcal{I}_{\text{train}}$, with the paper's fixed threshold $\theta = \mu_C + 2\sigma_C$ ($\mu_C,\sigma_C$ from the scores of benign training records). Points closer than $\varepsilon$ to a hyperplane form a separate group that is split further by its own random hyperplanes. Our choices, where the paper gives no details, are the UMAP settings, the reconstruction term, the number of records per tree, the construction of the sub-hyperplanes and the use of benign records for the VAE, FEIF, $\mu_C$ and $\sigma_C$.
+
+\section{Experimental Setup}
+\textbf{Data.} We use $N{=}65{,}789$ records per benchmark; \cite{frimpong2025acids} uses 3,146,076 and 2,690,120. (1) VeReMi\_Extension (\texttt{0709} scenarios~\cite{kamel2020veremi}; DoS, position falsification, data replay and disruptive Sybil; 70:30 normal:attack; 16 numeric fields), sampled over both hours in runs of up to 20 consecutive messages. (2) ToN-IoT network records~\cite{booij2022toniot} (76:24; nine attack types; 16 numeric, 4 categorical and 8 text log fields), sampled in contiguous runs per session. For ToN-IoT this is the largest sample that keeps the paper's 76:24 ratio with the 50,000 normal records of the available file; for VeReMi we chose the same size to limit computation. We could not identify the paper's exact files. The paper does not list RoBERTa's input fields. We give it, as text, the position, speed, noise, acceleration and heading values for VeReMi, and protocol, service, connection state and the DNS, HTTP, SSL and Zeek log fields for ToN-IoT. Twelve remaining categorical ToN-IoT fields are left out of all branches.
+
+\textbf{Train--test protocol.} \cite{frimpong2025acids} (Sec.~4.2--4.3) describes an 80/20 stratified hold-out, repeated five times with different random seeds and averaged. It gives no seed values, validation set or splitting unit. We split by record, which is our reading, with seeds 42, 123, 456, 789 and 2025; each seed has 52,631 training and 13,158 test records with the original class ratio. The identical indices of each seed are used for M1--M4, M4-Attn and all ablations. All networks use their final-epoch weights. The VAE, FEIF and threshold are fitted on benign training records. Our deviation from the paper is the sample size. The authors' public repository contains only skeleton code without data loading or a split, so the protocol follows the paper text.
+
+\textbf{Leakage controls.} Labels and identifiers never enter any branch or serialization. Imputation, clipping, scaling, TCN, adapters, attention fusion, UMAP, VAE, top-$k$ selection, FEIF and the threshold are fitted on training indices only. With record-level splitting, neighbouring records still fall into both sets: 2,048--2,068 vehicles (VeReMi) and 433--471 sessions (ToN-IoT) are shared per seed, and about 65\% and 76\% of the TCN training windows contain feature values, never labels, of a test record. We therefore also report a supplementary \textbf{session-disjoint} 80/20 split in which no vehicle or session is shared.
+
+\textbf{Implementation.} Both language models (\texttt{roberta-base}, \texttt{flan-t5-small}; max.\ 512 tokens, no text is truncated) are frozen; TCN, adapters, attention fusion and VAE are trained for 50 epochs with Adam ($10^{-3}$, batch 128). Software: Python 3.13, PyTorch 2.16, Transformers 5.27, umap-learn 0.6.1, SciPy 1.18, scikit-learn 1.10. Hardware: AMD Ryzen 5 7500F, 32\,GB RAM, NVIDIA RTX 3080 (10\,GB). Repeating M1--M4 for two seeds on both datasets on this machine gave identical confusion matrices and AUC in all 16 cases. Code, configuration, split indices and per-seed results are provided with the submission.
+
+\input{tables/main_results.tex}
+
+\section{Results and Discussion}
+\textbf{Paper vs.\ reproduction (M1).} Table~\ref{tab:results} compares the three levels. M1 reaches 85.8\% F1 (FPR 4.1\%) on VeReMi\_Extension and 13.1\% F1 (FPR 4.7\%) on ToN-IoT, against the reported 99.02\% and 99.12\%. The spread over seeds is large: 75--91\% and 0--41\%. Possible reasons are the smaller sample, our assumptions on RoBERTa's inputs, and details the paper leaves open (TCN training, UMAP settings, sub-hyperplanes). On ToN-IoT, M1 has an AUC of 87.5\% but a recall of 8.6\%: attacks tend to score higher than normal records, but most stay below the threshold.
+
+\textbf{Role of UMAP and the TCN.} Without UMAP (U1, Table~\ref{tab:supp}), M1 rises to 92.0\% F1 on ToN-IoT (90--93\% on every seed) and falls to 35.5\% on VeReMi. The ToN-IoT branches therefore carry discriminative information that the full UMAP--VAE--FEIF chain does not use. An untrained TCN, as in the authors' public code (M1-code), lowers F1 from 85.8\% to 25.9\% on VeReMi but raises it from 13.1\% to 47.8\% on ToN-IoT.
+
+\textbf{Contribution of TabLLM (M2--M4).} Adding TabLLM gives no consistent gain. M4 changes Macro-F1 by $-7.2\pm14.1$ points on VeReMi (better than M1 on 3/5 seeds) and by $+6.7\pm17.2$ on ToN-IoT (4/5 seeds). M2 is worse than M1 on all five VeReMi seeds ($-23.5$ points), so TabLLM does not replace the temporal TCN branch there. M3 stays close to M1 ($-2.7$ and $+2.1$ points). M4-Attn differs by $-12.2$ and $+4.4$ points (2/5 and 3/5 seeds), and its mean TabLLM gate ranges from 2\% to 95\% across seeds.
+
+\textbf{TabLLM or the adapter?} With the same supervised adapter on both language branches (A4 vs.\ A1), TabLLM adds 20.3 Macro-F1 points on ToN-IoT (5/5 seeds) but loses 6.0 on VeReMi (2/5). With raw TabLLM states (R4 vs.\ M1) the differences are $+5.8$ (3/5) and $-0.4$ (2/5). TabLLM thus helps on every seed only on ToN-IoT when both language branches are adapted.
+
+\textbf{Session-disjoint split (supplementary).} With unseen vehicles and sessions, M1 reaches 76.6\% F1 on VeReMi and 18.4\% on ToN-IoT. M3 has the highest mean on VeReMi (81.4\%) and M4 on ToN-IoT (32.4\%), but no variant beats M1 on all five seeds.
+
+\textbf{Class imbalance and error types.} The class ratio is kept in every split, the attack class is weighted by $n_{\text{normal}}/n_{\text{attack}}$ when training the TCN, adapters and attention fusion, and Macro-F1 and FPR are reported next to F1. Missed attacks dominate: over five seeds M1 has 3,305 false negatives and 1,892 false positives on VeReMi, and 14,425 and 2,373 on ToN-IoT. On VeReMi, replay is hardest for M1 (77\% recall; 84--86\% for the other three attacks).
+
+\textbf{Cost.} On the GPU in batches, time per record rises from 1.20\,ms (M1) to 2.33\,ms (M4) on VeReMi and from 1.03 to 2.04\,ms on ToN-IoT. The language models dominate (RoBERTa 0.84--0.97\,ms, TabLLM 1.00--1.13\,ms); UMAP, VAE and FEIF together take 0.13--0.25\,ms.
+
+\textbf{Limitations.} Our samples are about 2\% of the paper's data, and the effect of a larger sample was not measured. The TabLLM branch uses one small, frozen language model. VeReMi labels come from the attacker code in each sender's trace-file name. In the session-disjoint ToN-IoT test sets some attack types are rare. Five seeds do not support significance tests, so we report paired per-seed differences.
+
+\input{tables/supplementary.tex}
+
+\section{Conclusion}
+We reproduced the A-CIDS feature pipeline with an 80/20, five-seed evaluation. M1 reached 85.8\% F1 on VeReMi\_Extension and 13.1\% on ToN-IoT against the reported 99\%, with large variation between seeds. A TabLLM-style branch gave no consistent gain and about doubled the inference time. The UMAP stage strongly affected the outcome: removing it raised F1 to 92.0\% on ToN-IoT and lowered it to 35.5\% on VeReMi. Future work: a more stable UMAP--VAE--FEIF stage, a larger or fine-tuned TabLLM model, and larger samples.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

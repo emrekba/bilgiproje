@@ -1,0 +1,7 @@
+Dataset,Level,Experiment,Branches,Precision (%),Recall (%),F1-Score (%),Macro-F1 (%),FPR (%),ROC-AUC (%),Inference (ms/sample),Protocol
+ton_iot,(i) Reference Paper,"A-CIDS (Frimpong et al., 2025)",RoBERTa + TCN,99.18,99.04,99.12,N/R,2.00,99.25,55.00*,as reported in paper
+ton_iot,(ii) Reproduced Baseline,M1,RoBERTa + TCN,40.69 ± 29.53,20.05 ± 29.08,18.43 ± 19.15,54.21 ± 8.52,6.09 ± 8.63,81.13 ± 6.83,0.59,session
+ton_iot,(iii) Proposed Ablation,M2,RoBERTa + TabLLM,46.11 ± 38.02,3.03 ± 3.60,5.45 ± 6.27,48.51 ± 3.00,0.48 ± 0.40,89.82 ± 5.03,1.48,session
+ton_iot,(iii) Proposed Ablation,M3,TCN + TabLLM,23.16 ± 24.35,12.31 ± 14.67,15.77 ± 18.48,53.42 ± 9.20,2.97 ± 1.93,91.97 ± 0.77,1.13,session
+ton_iot,(iii) Proposed Tri-Fusion,M4,RoBERTa + TCN + TabLLM,32.61 ± 26.20,33.67 ± 29.78,32.38 ± 27.09,61.87 ± 13.46,5.79 ± 5.06,90.35 ± 1.91,1.52,session
+ton_iot,(iii) Bonus Attention Fusion,M4_Attn,RoBERTa + TCN + TabLLM (Attn),17.01 ± 20.34,2.50 ± 2.85,4.33 ± 4.94,47.53 ± 2.51,2.08 ± 0.63,92.55 ± 3.10,1.47,session

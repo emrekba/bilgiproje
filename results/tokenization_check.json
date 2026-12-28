@@ -1,0 +1,37 @@
+{
+  "tabllm_max_length": 512,
+  "prompt_position": "suffix",
+  "datasets": {
+    "ton_iot": {
+      "tabllm_tokens_median": 163.0,
+      "tabllm_tokens_min": 152,
+      "tabllm_tokens_max": 184,
+      "tabllm_truncated_pct": 0.0,
+      "pct_rows_keeping_field": {
+        "HTTP response body length": 100.0,
+        "Task:": 100.0
+      },
+      "pct_rows_keeping_full_task_prompt": 100.0,
+      "roberta_tokens_median": 13.0,
+      "roberta_tokens_max": 165,
+      "roberta_truncated_pct": 0.0
+    },
+    "veremi_ext": {
+      "tabllm_tokens_median": 190.0,
+      "tabllm_tokens_min": 179,
+      "tabllm_tokens_max": 202,
+      "tabllm_truncated_pct": 0.0,
+      "pct_rows_keeping_field": {
+        "heading x": 100.0,
+        "heading y": 100.0,
+        "pseudonym rotation indicator": 100.0,
+        "message ID gap": 100.0,
+        "Task:": 100.0
+      },
+      "pct_rows_keeping_full_task_prompt": 100.0,
+      "roberta_tokens_median": 60.0,
+      "roberta_tokens_max": 69,
+      "roberta_truncated_pct": 0.0
+    }
+  }
+}

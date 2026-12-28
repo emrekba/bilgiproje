@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="898" viewBox="0 0 680 898" font-family="Segoe UI, Arial, sans-serif">
+<title>A-CIDS veri akışı</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L9 5L1 9" fill="none" stroke="#5E5E5E" stroke-width="1.5"/></marker></defs>
+<rect width="680" height="898" fill="#FFFFFF"/>
+<rect x="40" y="214" width="600" height="470" rx="16" fill="#FAFAFA" stroke="#878787" stroke-dasharray="5 4"/>
+<rect x="60" y="40" width="270" height="56" rx="8" fill="#EFEFEF" stroke="#5E5E5E"/>
+<text x="195.0" y="62" text-anchor="middle" font-size="14" font-weight="600" fill="#2C2C2C">Araç</text>
+<text x="195.0" y="82" text-anchor="middle" font-size="12" font-weight="400" fill="#5E5E5E">Mesajı yayınlar</text>
+<text x="360" y="72" text-anchor="start" font-size="12" font-weight="400" fill="#444444">Hız 50 km/s, 1 saniyede 500 m yol</text>
+<rect x="60" y="128" width="270" height="56" rx="8" fill="#EFEFEF" stroke="#5E5E5E"/>
+<text x="195.0" y="150" text-anchor="middle" font-size="14" font-weight="600" fill="#2C2C2C">RSU</text>
+<text x="195.0" y="170" text-anchor="middle" font-size="12" font-weight="400" fill="#5E5E5E">Mesajı alır, iletir</text>
+<text x="360" y="160" text-anchor="start" font-size="12" font-weight="400" fill="#444444">Aynı mesaj, henüz işlenmedi</text>
+<line x1="195" y1="96" x2="195" y2="125" stroke="#5E5E5E" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="60" y="260" width="270" height="56" rx="8" fill="#E1F5EE" stroke="#0F6E56"/>
+<text x="195.0" y="282" text-anchor="middle" font-size="14" font-weight="600" fill="#085041">Ön işleme</text>
+<text x="195.0" y="302" text-anchor="middle" font-size="12" font-weight="400" fill="#0F6E56">RoBERTa, TCN, UMAP</text>
+<text x="360" y="292" text-anchor="start" font-size="12" font-weight="400" fill="#444444">Mesaj → sayı dizisi</text>
+<line x1="195" y1="184" x2="195" y2="257" stroke="#5E5E5E" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="60" y="346" width="270" height="56" rx="8" fill="#E1F5EE" stroke="#0F6E56"/>
+<text x="195.0" y="368" text-anchor="middle" font-size="14" font-weight="600" fill="#085041">VAE kodlayıcı</text>
+<text x="195.0" y="388" text-anchor="middle" font-size="12" font-weight="400" fill="#0F6E56">Kısa özet çıkarır</text>
+<text x="360" y="378" text-anchor="start" font-size="12" font-weight="400" fill="#444444">Sayı dizisi → en çok 32 sayılık özet</text>
+<line x1="195" y1="316" x2="195" y2="343" stroke="#5E5E5E" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="60" y="432" width="270" height="56" rx="8" fill="#E1F5EE" stroke="#0F6E56"/>
+<text x="195.0" y="454" text-anchor="middle" font-size="14" font-weight="600" fill="#085041">FEIF</text>
+<text x="195.0" y="474" text-anchor="middle" font-size="12" font-weight="400" fill="#0F6E56">100 ağaçla böler, puanlar</text>
+<text x="360" y="464" text-anchor="start" font-size="12" font-weight="400" fill="#444444">Özet → anomali puanı, örneğin 0,76</text>
+<line x1="195" y1="402" x2="195" y2="429" stroke="#5E5E5E" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="60" y="518" width="270" height="56" rx="8" fill="#E1F5EE" stroke="#0F6E56"/>
+<text x="195.0" y="550" text-anchor="middle" font-size="14" font-weight="600" fill="#085041">Puan eşiği aştı mı?</text>
+<line x1="195" y1="488" x2="195" y2="515" stroke="#5E5E5E" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="60" y="604" width="270" height="56" rx="8" fill="#E1F5EE" stroke="#0F6E56"/>
+<text x="195.0" y="626" text-anchor="middle" font-size="14" font-weight="600" fill="#085041">Yerel ajan (MPSP)</text>
+<text x="195.0" y="646" text-anchor="middle" font-size="12" font-weight="400" fill="#0F6E56">Şüpheyi bildirir</text>
+<text x="360" y="636" text-anchor="start" font-size="12" font-weight="400" fill="#444444">Puan ve anomali bilgisi gönderilir</text>
+<line x1="195" y1="574" x2="195" y2="601" stroke="#5E5E5E" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="60" y="714" width="270" height="56" rx="8" fill="#EFEFEF" stroke="#5E5E5E"/>
+<text x="195.0" y="736" text-anchor="middle" font-size="14" font-weight="600" fill="#2C2C2C">Global koordinatör (MPSP)</text>
+<text x="195.0" y="756" text-anchor="middle" font-size="12" font-weight="400" fill="#5E5E5E">Uyarır, raporları birleştirir</text>
+<text x="360" y="746" text-anchor="start" font-size="12" font-weight="400" fill="#444444">Birçok rapor → tek birleşik puan</text>
+<line x1="195" y1="660" x2="195" y2="711" stroke="#5E5E5E" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="60" y="802" width="270" height="56" rx="8" fill="#EFEFEF" stroke="#5E5E5E"/>
+<text x="195.0" y="824" text-anchor="middle" font-size="14" font-weight="600" fill="#2C2C2C">Bütün sis düğümleri</text>
+<text x="195.0" y="844" text-anchor="middle" font-size="12" font-weight="400" fill="#5E5E5E">Eşiklerini günceller</text>
+<text x="360" y="834" text-anchor="start" font-size="12" font-weight="400" fill="#444444">Birleşik puan → yeni eşik</text>
+<line x1="195" y1="770" x2="195" y2="799" stroke="#5E5E5E" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="360" y="242" text-anchor="start" font-size="14" font-weight="600" fill="#2C2C2C">Sis düğümünün içi</text>
+<text x="384" y="536" text-anchor="middle" font-size="12" font-weight="400" fill="#444444">Hayır</text>
+<line x1="330" y1="546" x2="437" y2="546" stroke="#5E5E5E" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="440" y="518" width="180" height="56" rx="8" fill="#EFEFEF" stroke="#5E5E5E"/>
+<text x="530.0" y="540" text-anchor="middle" font-size="14" font-weight="600" fill="#2C2C2C">Normal mesaj</text>
+<text x="530.0" y="560" text-anchor="middle" font-size="12" font-weight="400" fill="#5E5E5E">Bildirim yapılmaz</text>
+<text x="212" y="592" text-anchor="start" font-size="12" font-weight="400" fill="#444444">Evet</text>
+</svg>
